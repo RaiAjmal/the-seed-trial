@@ -2274,12 +2274,21 @@ render(false);
 #sbMsg{margin-top:12px;font-weight:700}#sbBar{position:fixed;left:10px;bottom:10px;z-index:9998;background:#0f3d1e;color:#fff;padding:9px 13px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 8px 24px #0005}
 </style>
 <div id="sbGate"><div class="box">
-<h2>The Seed — TRIAL</h2><p>Shoaib Seed Corporation trial. Apne Supabase email aur password se login karen. Data Supabase par save hoga.</p>
-<label>Email</label><input id="sbEmail" type="email" autocomplete="username" placeholder="you@example.com">
-<label>Password</label><input id="sbPass" type="password" autocomplete="current-password">
+<h2>The Seed — TRIAL</h2><p id="sbIntro">Shoaib Seed Corporation trial. Apne Supabase email aur password se login karen. Data Supabase par save hoga.</p>
+<div id="sbLoginBox">
+<label for="sbEmail">Email</label><input id="sbEmail" type="email" autocomplete="username" placeholder="you@example.com">
+<label for="sbPass">Password</label><input id="sbPass" type="password" autocomplete="current-password">
 <button id="sbLogin">Login — Trial shuru karen</button>
+<button id="sbForgot" class="ghost" type="button">Password bhool gaye? Reset email bhejen</button>
 <button id="sbOffline" class="ghost">Offline demo dekhen (data save nahi hoga)</button>
-<div id="sbMsg"></div></div></div>
+</div>
+<div id="sbRecoveryBox" style="display:none">
+<label for="sbNewPass">Naya Password</label><input id="sbNewPass" type="password" autocomplete="new-password" placeholder="Kam az kam 6 characters">
+<label for="sbConfirmPass">Naya Password Dobara</label><input id="sbConfirmPass" type="password" autocomplete="new-password">
+<button id="sbSetPassword" type="button">Naya Password Set Karen</button>
+<button id="sbBackLogin" class="ghost" type="button">Login par wapas</button>
+</div>
+<div id="sbMsg" role="status" aria-live="polite"></div></div></div>
 <div id="sbBar">TRIAL · Supabase</div>
 <script>
 (function(){
@@ -2318,10 +2327,65 @@ async function login(){
     await loadData();
   }catch(e){msg(e.message,'#c62828')}
 }
+var TRIAL_URL='https://raiajmal.github.io/the-seed-trial/';
+var hashParams=new URLSearchParams((location.hash||'').replace(/^#/,''));
+var recoveryToken=(hashParams.get('type')==='recovery')?hashParams.get('access_token'):null;
+function showRecovery(){
+  document.getElementById('sbGate').style.display='grid';
+  document.getElementById('sbLoginBox').style.display='none';
+  document.getElementById('sbRecoveryBox').style.display='block';
+  document.getElementById('sbIntro').textContent='Password reset link mil gaya hai. Naya password set karen, phir login karen.';
+  msg('Naya password likhen.','#17301d');
+  setTimeout(function(){document.getElementById('sbNewPass').focus()},50);
+}
+function showLogin(message,color){
+  document.getElementById('sbGate').style.display='grid';
+  document.getElementById('sbRecoveryBox').style.display='none';
+  document.getElementById('sbLoginBox').style.display='block';
+  document.getElementById('sbIntro').textContent='Shoaib Seed Corporation trial. Apne Supabase email aur password se login karen. Data Supabase par save hoga.';
+  if(message)msg(message,color||'#17301d');
+}
+async function setNewPassword(){
+  var p1=document.getElementById('sbNewPass').value;
+  var p2=document.getElementById('sbConfirmPass').value;
+  if(!recoveryToken){msg('Reset link expire ho gaya hai. Password reset email dobara mangwayen.','#c62828');return}
+  if(p1.length<6){msg('Password kam az kam 6 characters ka hona chahiye.','#c62828');return}
+  if(p1!==p2){msg('Dono password ek jaisay nahi hain. Dobara check karen.','#c62828');return}
+  var btn=document.getElementById('sbSetPassword');btn.disabled=true;msg('Naya password set ho raha hai...');
+  try{
+    var r=await fetch(URL_+'/auth/v1/user',{method:'PUT',headers:{'apikey':KEY,'Authorization':'Bearer '+recoveryToken,'Content-Type':'application/json'},body:JSON.stringify({password:p1})});
+    var d={};try{d=await r.json()}catch(e){}
+    if(!r.ok)throw new Error(d.msg||d.message||d.error_description||('Password set nahi hua (HTTP '+r.status+')'));
+    recoveryToken=null;
+    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}
+    document.getElementById('sbNewPass').value='';document.getElementById('sbConfirmPass').value='';document.getElementById('sbPass').value='';
+    if(d&&d.email)document.getElementById('sbEmail').value=d.email;
+    showLogin('Password set ho gaya ✓ Ab naye password se login karen.','#1e6b34');
+    bar('TRIAL · Password reset complete ✓');
+    setTimeout(function(){document.getElementById('sbPass').focus()},50);
+  }catch(e){msg(e.message,'#c62828')}finally{btn.disabled=false}
+}
+async function forgotPassword(){
+  var email=document.getElementById('sbEmail').value.trim();
+  if(!email||email.indexOf('@')<1){msg('Pehle apna email likhen, phir reset button dabayen.','#c62828');document.getElementById('sbEmail').focus();return}
+  var btn=document.getElementById('sbForgot');btn.disabled=true;msg('Password reset email bheja ja raha hai...');
+  try{
+    var r=await fetch(URL_+'/auth/v1/recover?redirect_to='+encodeURIComponent(TRIAL_URL),{method:'POST',headers:headers(false),body:JSON.stringify({email:email})});
+    var d={};try{d=await r.json()}catch(e){}
+    if(!r.ok)throw new Error(d.msg||d.message||d.error_description||('Reset email nahi gaya (HTTP '+r.status+')'));
+    msg('Reset email bhej diya gaya hai ✓ Email khol kar link par click karen.','#1e6b34');
+  }catch(e){msg(e.message,'#c62828')}finally{btn.disabled=false}
+}
 document.getElementById('sbLogin').onclick=login;
+document.getElementById('sbForgot').onclick=forgotPassword;
+document.getElementById('sbSetPassword').onclick=setNewPassword;
+document.getElementById('sbBackLogin').onclick=function(){recoveryToken=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}showLogin()};
 document.getElementById('sbPass').onkeydown=function(e){if(e.key==='Enter')login()};
+document.getElementById('sbConfirmPass').onkeydown=function(e){if(e.key==='Enter')setNewPassword()};
 document.getElementById('sbOffline').onclick=function(){document.getElementById('sbGate').style.display='none';bar('OFFLINE DEMO · data save nahi hoga')};
-if(sess&&sess.access_token){loadData().catch(function(e){msg(e.message,'#c62828')})}
+if(recoveryToken){showRecovery()}
+else if(hashParams.get('error')||hashParams.get('error_description')){showLogin(decodeURIComponent(hashParams.get('error_description')||'Reset link expire ho gaya hai. Dobara reset email mangwayen.'),'#c62828')}
+else if(sess&&sess.access_token){loadData().catch(function(e){msg(e.message,'#c62828')})}
 async function syncFarmer(f){
   if(!profile||f.synced||f.example||f.demo)return;
   var rows=await rest('/rest/v1/farmers',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({company_id:profile.company_id,farmer_type:f.type||'GR',name:f.name,father_name:f.father||null,cnic:cleanCnic(f.cnic),contact:f.phone||null,village_city:f.village||null,address_manual:f.address||'—',latitude:num(f.lat),longitude:num(f.lng),location_accuracy_m:num(f.accuracy),approach_to_farm:f.approach||null,agreement_accepted:!!f.agreement,created_by:profile.id})});
