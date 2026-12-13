@@ -2277,7 +2277,7 @@ render(false);
 <h2>The Seed — TRIAL</h2><p id="sbIntro">Shoaib Seed Corporation trial. Apne Supabase email aur password se login karen. Data Supabase par save hoga.</p>
 <div id="sbLoginBox">
 <label for="sbEmail">Email</label><input id="sbEmail" type="email" autocomplete="username" placeholder="you@example.com">
-<label for="sbPass">Password</label><input id="sbPass" type="password" autocomplete="current-password">
+<label for="sbPass">Password</label><input id="sbPass" type="password" autocomplete="current-password"><label style="font-weight:600"><input type="checkbox" id="sbShow" style="width:auto"> Password dikhayen</label>
 <button id="sbLogin">Login — Trial shuru karen</button>
 <button id="sbForgot" class="ghost" type="button">Password bhool gaye? Reset email bhejen</button>
 <button id="sbOffline" class="ghost">Offline demo dekhen (data save nahi hoga)</button>
@@ -2376,6 +2376,7 @@ async function forgotPassword(){
     msg('Reset email bhej diya gaya hai ✓ Email khol kar link par click karen.','#1e6b34');
   }catch(e){msg(e.message,'#c62828')}finally{btn.disabled=false}
 }
+document.getElementById('sbShow').onchange=function(){document.getElementById('sbPass').type=this.checked?'text':'password'};
 document.getElementById('sbLogin').onclick=login;
 document.getElementById('sbForgot').onclick=forgotPassword;
 document.getElementById('sbSetPassword').onclick=setNewPassword;
